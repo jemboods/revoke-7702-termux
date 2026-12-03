@@ -23,13 +23,36 @@ Sejak upgrade Pectra, wallet biasa (EOA) bisa "menempelkan" kode smart account d
 
 Install Termux dari **F-Droid** atau **GitHub** (jangan dari Play Store — versi Play Store sudah tidak dirawat).
 
-### 2. Ambil file tool-nya
+### 2. Buka Termux, update paketnya dulu (dari nol banget)
+
+Begitu Termux pertama kali dibuka, jalankan ini satu-satu:
+
+```
+pkg update -y
+```
+
+```
+pkg upgrade -y
+```
+
+Kalau di tengah muncul pertanyaan pilihan (Y/n atau pilihan file konfigurasi), tekan Enter saja / pilih default.
+
+Catatan: `pkg` itu pembungkus `apt` di Termux, jadi perintah ini sama dengan `apt update` dan `apt upgrade`. Pakai salah satu saja, hasilnya sama.
+
+### 3. Install paket yang dibutuhkan
+
+```
+pkg install -y python git nano unzip
+```
+
+- `python` — buat jalanin tool-nya
+- `git` — buat clone repo ini
+- `nano` — buat edit `chain.txt` dan `privatekey.txt`
+- `unzip` — buat buka file ZIP (kalau kamu pakai cara ZIP di langkah berikutnya)
+
+### 4. Ambil file tool-nya
 
 Cara clone dari GitHub, langsung di Termux:
-
-```
-pkg update -y && pkg install -y git python
-```
 
 ```
 git clone https://github.com/jemboods/revoke-7702-termux.git
@@ -49,7 +72,7 @@ termux-setup-storage
 cd ~/storage/downloads/revoke-7702-termux
 ```
 
-### 3. Jalankan script install (sekali saja)
+### 5. Jalankan script install (sekali saja)
 
 ```
 bash install.sh
@@ -57,7 +80,7 @@ bash install.sh
 
 Script ini menginstall Python (kalau belum ada) dan menjalankan tes internal tool. Kalau muncul tulisan `SELFTEST OK`, tool sehat — tesnya memverifikasi hitungan keccak, tanda tangan authorization EIP-7702, dan transaksi tipe-4 secara kriptografis (ecrecover).
 
-### 4. Isi `chain.txt`
+### 6. Isi `chain.txt`
 
 ```
 nano chain.txt
@@ -72,7 +95,7 @@ CHAIN_ID=8453
 
 Chain lain boleh diganti (harus yang sudah support EIP-7702). Tool berhenti sendiri kalau RPC ternyata nyambung ke chain yang beda dari `CHAIN_ID`. Simpan di nano: `Ctrl+X`, lalu `Y`, lalu Enter.
 
-### 5. Isi `privatekey.txt`
+### 7. Isi `privatekey.txt`
 
 ```
 nano privatekey.txt
@@ -82,7 +105,7 @@ Hapus baris contohnya, lalu isi private key kamu — **satu private key per bari
 
 > ⚠️ **PERINGATAN:** file ini sama dengan kunci wallet kamu. Isi hanya di HP kamu sendiri. Jangan kirim file ini atau isinya ke siapa pun lewat chat, email, atau cloud. Jangan screenshot. File `privatekey.txt` di repo ini hanya berisi komentar contoh — key asli tidak pernah ikut ter-upload.
 
-### 6. Jalankan
+### 8. Jalankan
 
 ```
 bash run.sh
@@ -148,13 +171,36 @@ Since the Pectra upgrade, a regular wallet (EOA) can attach smart account code f
 
 Install Termux from **F-Droid** or **GitHub** (not the Play Store — the Play Store version is unmaintained).
 
-### 2. Get the tool
+### 2. Open Termux and update its packages first (from absolute zero)
+
+As soon as Termux opens for the first time, run these one by one:
+
+```
+pkg update -y
+```
+
+```
+pkg upgrade -y
+```
+
+If a question pops up along the way (Y/n or a configuration file choice), just press Enter / keep the default.
+
+Note: `pkg` is Termux's wrapper around `apt`, so these are the same as `apt update` and `apt upgrade`. Use one or the other — the result is identical.
+
+### 3. Install the required packages
+
+```
+pkg install -y python git nano unzip
+```
+
+- `python` — runs the tool
+- `git` — clones this repository
+- `nano` — edits `chain.txt` and `privatekey.txt`
+- `unzip` — extracts the ZIP file (if you use the ZIP method in the next step)
+
+### 4. Get the tool
 
 Clone from GitHub, directly in Termux:
-
-```
-pkg update -y && pkg install -y git python
-```
 
 ```
 git clone https://github.com/jemboods/revoke-7702-termux.git
@@ -174,7 +220,7 @@ termux-setup-storage
 cd ~/storage/downloads/revoke-7702-termux
 ```
 
-### 3. Run the install script (once)
+### 5. Run the install script (once)
 
 ```
 bash install.sh
@@ -182,7 +228,7 @@ bash install.sh
 
 This installs Python (if missing) and runs the tool's internal test. If you see `SELFTEST OK`, the tool is healthy — the test cryptographically verifies the keccak implementation, the EIP-7702 authorization signature, and the type-4 transaction signature (via ecrecover).
 
-### 4. Fill in `chain.txt`
+### 6. Fill in `chain.txt`
 
 ```
 nano chain.txt
@@ -197,7 +243,7 @@ CHAIN_ID=8453
 
 You may switch to another chain (it must support EIP-7702). The tool stops by itself if the RPC actually connects to a different chain than `CHAIN_ID`. Save in nano: `Ctrl+X`, then `Y`, then Enter.
 
-### 5. Fill in `privatekey.txt`
+### 7. Fill in `privatekey.txt`
 
 ```
 nano privatekey.txt
@@ -207,7 +253,7 @@ Delete the example lines, then put your private key — **one private key per li
 
 > ⚠️ **WARNING:** this file is your wallet key. Fill it in only on your own phone. Never send this file or its contents to anyone via chat, email, or cloud storage. Never screenshot it. The `privatekey.txt` in this repository contains example comments only — no real key is ever uploaded.
 
-### 6. Run it
+### 8. Run it
 
 ```
 bash run.sh

@@ -1,0 +1,14 @@
+# chain.txt — chain yang mau dipakai. Default ini Base, sama kayak
+# tool lama revoke-7702-base. Ganti chain = edit file ini saja.
+#
+# RPC_URL  : alamat RPC chain-nya (ambil dari chainlist.org)
+# CHAIN_ID : angka chain ID (tool berhenti kalau RPC beda chain)
+
+RPC_URL=https://base-rpc.publicnode.com
+CHAIN_ID=8453
+
+# Contoh chain 7702 lain:
+# Ethereum: RPC_URL=https://ethereum-rpc.publicnode.com, CHAIN_ID=1
+# Optimism: RPC_URL=https://optimism-rpc.publicnode.com, CHAIN_ID=10
+# BSC:      RPC_URL=https://bsc-rpc.publicnode.com, CHAIN_ID=56
+# Catatan: chain-nya harus sudah support EIP-7702 (Pectra).

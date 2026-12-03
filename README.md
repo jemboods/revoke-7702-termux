@@ -21,7 +21,11 @@ Sejak upgrade Pectra, wallet biasa (EOA) bisa "menempelkan" kode smart account d
 
 ### 1. Install Termux
 
-Install Termux dari **F-Droid** atau **GitHub** (jangan dari Play Store — versi Play Store sudah tidak dirawat).
+Install Termux dari sumber resminya (jangan dari Play Store — versi Play Store sudah tidak dirawat):
+
+- Situs resmi: [termux.dev](https://termux.dev/en/)
+- F-Droid: [f-droid.org/en/packages/com.termux](https://f-droid.org/en/packages/com.termux/)
+- GitHub (APK resmi): [github.com/termux/termux-app/releases](https://github.com/termux/termux-app/releases)
 
 ### 2. Buka Termux, update paketnya dulu (dari nol banget)
 
@@ -169,7 +173,11 @@ Since the Pectra upgrade, a regular wallet (EOA) can attach smart account code f
 
 ### 1. Install Termux
 
-Install Termux from **F-Droid** or **GitHub** (not the Play Store — the Play Store version is unmaintained).
+Install Termux from its official sources (not the Play Store — the Play Store version is unmaintained):
+
+- Official website: [termux.dev](https://termux.dev/en/)
+- F-Droid: [f-droid.org/en/packages/com.termux](https://f-droid.org/en/packages/com.termux/)
+- GitHub (official APK): [github.com/termux/termux-app/releases](https://github.com/termux/termux-app/releases)
 
 ### 2. Open Termux and update its packages first (from absolute zero)
 

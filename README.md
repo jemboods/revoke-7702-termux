@@ -1,6 +1,10 @@
 # Revoke EIP-7702 — Termux (Python)
 
-Tool untuk mencabut **delegasi EIP-7702** (tempelan kode smart account) dari wallet EOA, jalan di **Termux** (Android). Ditulis ulang versi Python dari tool lama `revoke-7702-base`.
+---
+
+# 🇮🇩 Bahasa Indonesia
+
+Tool untuk mencabut **delegasi EIP-7702** (tempelan kode smart account) dari wallet EOA, jalan di **Termux** (Android). Ini pembangunan ulang versi Python dari tool lama `revoke-7702-base` (Node/viem).
 
 - **Bulk** — banyak wallet sekaligus, satu private key per baris
 - **Tanpa library tambahan** — Python standard library saja (keccak-256, ECDSA secp256k1, RLP, dan tanda tangan transaksi tipe-4 ditulis sendiri di dalam script), jadi **tidak perlu `pip install` apa pun**
@@ -9,7 +13,9 @@ Tool untuk mencabut **delegasi EIP-7702** (tempelan kode smart account) dari wal
 
 > Ini revoke **delegasi EIP-7702**, bukan revoke allowance token ERC-20. Dua hal yang berbeda.
 
----
+## Apa itu delegasi EIP-7702?
+
+Sejak upgrade Pectra, wallet biasa (EOA) bisa "menempelkan" kode smart account dari kontrak delegate — misalnya untuk batch transaction atau gas sponsorship dari dApp tertentu. Wallet yang terdelegasi kodenya diawali `0xef0100` + alamat delegate. Selama tempelan itu ada, eksekusi wallet kamu mengikuti logika kontrak delegate itu. Revoke = membersihkan tempelan itu dengan authorization baru yang menunjuk alamat nol, sehingga wallet kembali polos seperti EOA biasa.
 
 ## Cara Install di Termux
 
@@ -17,49 +23,43 @@ Tool untuk mencabut **delegasi EIP-7702** (tempelan kode smart account) dari wal
 
 Install Termux dari **F-Droid** atau **GitHub** (jangan dari Play Store — versi Play Store sudah tidak dirawat).
 
-### 2. Download repo ini
+### 2. Ambil file tool-nya
 
-Cara paling gampang, langsung dari Termux:
+Cara clone dari GitHub, langsung di Termux:
 
-```bash
+```
 pkg update -y && pkg install -y git python
 ```
 
-```bash
+```
 git clone https://github.com/jemboods/revoke-7702-termux.git
 ```
 
-```bash
+```
 cd revoke-7702-termux
 ```
 
 Atau kalau kamu dapat file ZIP-nya: unzip di folder Download, lalu dari Termux:
 
-```bash
+```
 termux-setup-storage
 ```
 
-```bash
+```
 cd ~/storage/downloads/revoke-7702-termux
 ```
 
-### 3. Jalankan script install
+### 3. Jalankan script install (sekali saja)
 
-```bash
+```
 bash install.sh
 ```
 
-Script ini menginstall Python (kalau belum ada) lalu menjalankan tes internal tool. Kalau muncul tulisan:
-
-```
-SELFTEST OK
-```
-
-berarti tool sehat — tesnya memverifikasi hitungan keccak, tanda tangan authorization EIP-7702, dan transaksi tipe-4 secara kriptografis (ecrecover). Langkah install ini cukup **sekali saja**.
+Script ini menginstall Python (kalau belum ada) dan menjalankan tes internal tool. Kalau muncul tulisan `SELFTEST OK`, tool sehat — tesnya memverifikasi hitungan keccak, tanda tangan authorization EIP-7702, dan transaksi tipe-4 secara kriptografis (ecrecover).
 
 ### 4. Isi `chain.txt`
 
-```bash
+```
 nano chain.txt
 ```
 
@@ -70,11 +70,11 @@ RPC_URL=https://base-rpc.publicnode.com
 CHAIN_ID=8453
 ```
 
-Chain lain boleh diganti (harus yang sudah support EIP-7702). Simpan di nano: `Ctrl+X`, lalu `Y`, lalu Enter.
+Chain lain boleh diganti (harus yang sudah support EIP-7702). Tool berhenti sendiri kalau RPC ternyata nyambung ke chain yang beda dari `CHAIN_ID`. Simpan di nano: `Ctrl+X`, lalu `Y`, lalu Enter.
 
 ### 5. Isi `privatekey.txt`
 
-```bash
+```
 nano privatekey.txt
 ```
 
@@ -84,11 +84,9 @@ Hapus baris contohnya, lalu isi private key kamu — **satu private key per bari
 
 ### 6. Jalankan
 
-```bash
+```
 bash run.sh
 ```
-
----
 
 ## Cara Pakai
 
@@ -96,10 +94,11 @@ bash run.sh
 2. Untuk tiap wallet dari `privatekey.txt`, tool menampilkan alamat, saldo gas, dan statusnya:
    - `TERDELEGASI ke <alamat delegate>` — wallet masih ada tempelan delegasi
    - `polos` — tidak ada delegasi, dilewati otomatis
-3. Pilih yang mau direvoke: ketik `all` untuk semua, atau nomor dipisah koma (contoh `1,3`), atau Enter kosong untuk batal.
-4. Tool menampilkan ringkasan (chain + jumlah wallet). Ketik persis **`REVOKE`** (huruf besar) untuk mengirim transaksi. Selain kata itu, tidak ada transaksi yang dikirim.
-5. Tiap revoke = 1 transaksi tipe-4 berisi authorization ke alamat nol, dibayar wallet itu sendiri (self-sponsored). Setelah terkonfirmasi, tool memverifikasi kode wallet sudah bersih.
-6. **Verifikasi:** jalankan lagi `bash run.sh` — wallet yang berhasil harus tampil `polos` semua.
+3. Kalau tidak ada yang terdelegasi, tool berhenti dengan pesan aman.
+4. Pilih yang mau direvoke: ketik `all` untuk semua, atau nomor dipisah koma (contoh `1,3`), atau Enter kosong untuk batal.
+5. Tool menampilkan ringkasan (chain + jumlah wallet). Ketik persis **`REVOKE`** (huruf besar) untuk mengirim transaksi. Selain kata itu, tidak ada transaksi yang dikirim.
+6. Tiap revoke = 1 transaksi tipe-4 berisi authorization ke alamat nol, dibayar wallet itu sendiri (self-sponsored). Setelah terkonfirmasi, tool memverifikasi kode wallet sudah bersih (`OK — delegasi sudah bersih, wallet polos lagi`).
+7. **Verifikasi:** jalankan lagi `bash run.sh` — wallet yang berhasil harus tampil `polos` semua.
 
 ## File di Repo Ini
 
@@ -110,8 +109,8 @@ bash run.sh
 | `privatekey.txt` | Private key kamu, satu per baris (template — isi sendiri di HP) |
 | `install.sh` | Install Python + selftest, sekali jalan |
 | `run.sh` | Jalanin tool |
-| `PANDUAN.md` | Panduan lengkap (termasuk troubleshooting) |
-| `Panduan-Revoke-7702-Termux.pdf` | Panduan yang sama dalam bentuk PDF |
+| `README.md` | File ini |
+| `Panduan-Revoke-7702-Termux.pdf` | Panduan dalam bentuk PDF |
 
 ## Troubleshooting
 
@@ -125,3 +124,128 @@ bash run.sh
 - Hanya membersihkan delegasi EIP-7702. Tidak menyentuh allowance token, approval NFT, atau aset apa pun.
 - Self-sponsored: tidak ada sponsor gas / paymaster. Wallet tanpa saldo native tidak bisa direvoke dengan tool ini.
 - Wallet yang private key-nya sudah bocor: revoke delegasi saja tidak cukup — pindahkan aset ke wallet baru.
+
+---
+
+# 🇬🇧 English
+
+A tool to revoke **EIP-7702 delegations** (attached smart account code) from EOA wallets, running in **Termux** (Android). This is a Python rebuild of the older `revoke-7702-base` tool (Node/viem).
+
+- **Bulk** — many wallets at once, one private key per line
+- **Zero dependencies** — Python standard library only (keccak-256, ECDSA secp256k1, RLP, and type-4 transaction signing are implemented inside the script), so **no `pip install` needed**
+- **File-based config** — the chain lives in `chain.txt`, private keys in `privatekey.txt`; nothing is asked on screen
+- **Safe** — no transaction is sent before you type `REVOKE`; after each transaction the tool re-checks the wallet code until it is really clean
+
+> This revokes **EIP-7702 delegations**, not ERC-20 token allowances. They are two different things.
+
+## What is an EIP-7702 delegation?
+
+Since the Pectra upgrade, a regular wallet (EOA) can attach smart account code from a delegate contract — for example for batched transactions or gas sponsorship offered by a dApp. A delegated wallet's code starts with `0xef0100` followed by the delegate address. While that attachment exists, your wallet's execution follows that delegate contract's logic. Revoking means clearing the attachment with a new authorization pointing to the zero address, so the wallet becomes a plain EOA again.
+
+## Installation in Termux
+
+### 1. Install Termux
+
+Install Termux from **F-Droid** or **GitHub** (not the Play Store — the Play Store version is unmaintained).
+
+### 2. Get the tool
+
+Clone from GitHub, directly in Termux:
+
+```
+pkg update -y && pkg install -y git python
+```
+
+```
+git clone https://github.com/jemboods/revoke-7702-termux.git
+```
+
+```
+cd revoke-7702-termux
+```
+
+Or, if you received the ZIP file: unzip it into your Downloads folder, then in Termux:
+
+```
+termux-setup-storage
+```
+
+```
+cd ~/storage/downloads/revoke-7702-termux
+```
+
+### 3. Run the install script (once)
+
+```
+bash install.sh
+```
+
+This installs Python (if missing) and runs the tool's internal test. If you see `SELFTEST OK`, the tool is healthy — the test cryptographically verifies the keccak implementation, the EIP-7702 authorization signature, and the type-4 transaction signature (via ecrecover).
+
+### 4. Fill in `chain.txt`
+
+```
+nano chain.txt
+```
+
+Contents (Base by default, same as the old tool):
+
+```
+RPC_URL=https://base-rpc.publicnode.com
+CHAIN_ID=8453
+```
+
+You may switch to another chain (it must support EIP-7702). The tool stops by itself if the RPC actually connects to a different chain than `CHAIN_ID`. Save in nano: `Ctrl+X`, then `Y`, then Enter.
+
+### 5. Fill in `privatekey.txt`
+
+```
+nano privatekey.txt
+```
+
+Delete the example lines, then put your private key — **one private key per line**. Multiple lines = multiple wallets processed at once (bulk). Save: `Ctrl+X`, `Y`, Enter.
+
+> ⚠️ **WARNING:** this file is your wallet key. Fill it in only on your own phone. Never send this file or its contents to anyone via chat, email, or cloud storage. Never screenshot it. The `privatekey.txt` in this repository contains example comments only — no real key is ever uploaded.
+
+### 6. Run it
+
+```
+bash run.sh
+```
+
+## Usage
+
+1. The tool reads `chain.txt`, connects to the RPC, and checks that `CHAIN_ID` matches.
+2. For each wallet in `privatekey.txt`, it shows the address, gas balance, and status:
+   - `TERDELEGASI ke <delegate address>` (delegated) — the wallet still has a delegation attached
+   - `polos` (plain) — no delegation; skipped automatically
+3. If nothing is delegated, the tool exits with a safe message.
+4. Choose what to revoke: type `all` for everything, or comma-separated numbers (e.g. `1,3`), or press Enter to cancel.
+5. The tool shows a summary (chain + wallet count). Type exactly **`REVOKE`** (uppercase) to send the transactions. Anything else sends nothing.
+6. Each revoke is one type-4 transaction containing an authorization to the zero address, paid by the wallet itself (self-sponsored). After confirmation, the tool verifies the wallet code is clean.
+7. **Verify:** run `bash run.sh` again — successfully revoked wallets should all show as plain.
+
+## Files in This Repository
+
+| File | Purpose |
+|---|---|
+| `revoke_7702.py` | Main script (single file, no dependencies) |
+| `chain.txt` | Chain config: `RPC_URL` + `CHAIN_ID` |
+| `privatekey.txt` | Your private keys, one per line (template — fill it in on your phone) |
+| `install.sh` | Installs Python + runs the selftest, one time |
+| `run.sh` | Runs the tool |
+| `README.md` | This file |
+| `Panduan-Revoke-7702-Termux.pdf` | The guide as a PDF |
+
+## Troubleshooting
+
+- **RPC chainId mismatch** — `RPC_URL` and `CHAIN_ID` in `chain.txt` don't belong together; make them match.
+- **Cannot connect to the RPC** — the RPC is down or pasted wrong; get another one from [chainlist.org](https://chainlist.org).
+- **Transaction fails** — the chain may not support EIP-7702 / type-4 transactions yet, or the gas balance is too low.
+- **Every wallet shows as plain although you delegated before** — the delegation may be on a different chain; point `chain.txt` to that chain and run again.
+
+## Limitations
+
+- Cleans EIP-7702 delegations only. It does not touch token allowances, NFT approvals, or any assets.
+- Self-sponsored: no gas sponsor / paymaster. A wallet with no native balance cannot be revoked with this tool.
+- If a wallet's private key has leaked, revoking the delegation is not enough — move the assets to a new wallet.

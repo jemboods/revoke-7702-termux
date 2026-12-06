@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Revoke ALL - SEMUA CHAIN EVM - v2.1 (Python, TANPA library tambahan)
+Revoke ALL - SEMUA CHAIN EVM - v2.2 (Python, TANPA library tambahan)
 
 Satu tool simpel untuk SATU wallet di chain EVM mana pun:
   1. Cabut delegasi EIP-7702 (kalau wallet terdelegasi).
@@ -10,6 +10,8 @@ Satu tool simpel untuk SATU wallet di chain EVM mana pun:
 Mode SEMUA CHAIN: scan semua preset dulu (baca saja), tampilkan ringkasan,
 satu konfirmasi REVOKE, lalu eksekusi per chain berurutan. Chain yang
 saldo pembayar gas-nya 0 diskip otomatis, sisanya tetap jalan.
+Mode AUTO (bawaan): deteksi sendiri chain mana saja yang wallet-nya
+terdelegasi (cek cepat semua preset), hanya chain itu yang diproses full.
 Sekali jalan, satu konfirmasi: ketik REVOKE, semua dieksekusi berurutan.
 
 Chain dipilih dari MENU preset (Base, Base Sepolia, Ethereum, Sepolia,
@@ -419,7 +421,9 @@ def _read_chain_file():
 
 # Daftar rencana jalan: list of ('preset', slug) atau ('custom', (name, cid, rpc, blockscout)).
 # Mode 'all' = semua preset sekaligus (diisi select_chain).
+# Mode AUTO: RUN_PLAN diisi belakangan oleh detect_delegated_chains().
 RUN_PLAN = []
+AUTO_MODE = False
 
 
 def _apply_plan_entry(entry):
@@ -431,15 +435,21 @@ def _apply_plan_entry(entry):
 
 
 def select_chain():
-    """Urutan: --chain <slug|all> / --all-chains > chain.txt > menu interaktif."""
-    global RUN_PLAN
+    """Urutan: --chain <slug|all|auto> / --all-chains / --auto > chain.txt > menu."""
+    global RUN_PLAN, AUTO_MODE
     RUN_PLAN = []
+    AUTO_MODE = False
     slug_arg = None
     if '--all-chains' in sys.argv:
         slug_arg = 'all'
+    elif '--auto' in sys.argv:
+        slug_arg = 'auto'
     elif '--chain' in sys.argv:
         slug_arg = sys.argv[sys.argv.index('--chain') + 1].strip().lower()
     if slug_arg is not None:
+        if slug_arg == 'auto':
+            AUTO_MODE = True
+            return True
         if slug_arg == 'all':
             RUN_PLAN = [('preset', s) for s in PRESET_ORDER]
             return True
@@ -452,6 +462,9 @@ def select_chain():
     if cfg:
         if cfg.get('CHAIN'):
             slug = cfg['CHAIN'].strip().lower()
+            if slug == 'auto':
+                AUTO_MODE = True
+                return True
             if slug == 'all':
                 RUN_PLAN = [('preset', s) for s in PRESET_ORDER]
                 return True
@@ -470,6 +483,7 @@ def select_chain():
                 return False
     # Menu interaktif
     print('Pilih chain:')
+    print('   0. AUTO - deteksi sendiri chain yang terdelegasi (disarankan)')
     for i, slug in enumerate(PRESET_ORDER, 1):
         name, cid, _, _, _ = PRESETS[slug]
         print(f'  {i:2}. {name} (chainId {cid})')
@@ -481,6 +495,9 @@ def select_chain():
     except (ValueError, EOFError):
         print('Pilihan tidak valid. Isi chain.txt biar tidak ditanya lagi (lihat PANDUAN).')
         return False
+    if n == 0:
+        AUTO_MODE = True
+        return True
     if 1 <= n <= len(PRESET_ORDER):
         RUN_PLAN = [('preset', PRESET_ORDER[n - 1])]
         return True
@@ -920,12 +937,39 @@ def execute_chain(st, priv, sponsor_priv, sponsor_addr, address):
     return ok, fail
 
 
+def detect_delegated_chains(address):
+    """Mode AUTO: cek delegasi di semua chain preset (baca code + saldo saja,
+    cepat). RUN_PLAN diisi hanya chain yang terdelegasi."""
+    global RUN_PLAN
+    print('\nMode AUTO: mengecek delegasi wallet di semua chain preset...')
+    hits = []
+    for slug in PRESET_ORDER:
+        _apply_preset(slug)
+        rpc, _url = find_rpc()
+        if rpc is None:
+            print(f'  {CHAIN_NAME}: semua RPC gagal - dilewati, tidak bisa dipastikan.')
+            continue
+        try:
+            delegate = get_delegation(rpc, address)
+            bal = int(rpc.call('eth_getBalance', [address, 'latest']), 16)
+        except Exception as e:
+            print(f'  {CHAIN_NAME}: gagal cek ({e}) - dilewati.')
+            continue
+        if delegate:
+            print(f'  {CHAIN_NAME}: TERDELEGASI ke {delegate} - saldo {fmt_amount(bal, 18)} {NATIVE_SYMBOL}')
+            hits.append(('preset', slug))
+        else:
+            print(f'  {CHAIN_NAME}: polos')
+    RUN_PLAN = hits
+    return hits
+
+
 def main():
     if '--selftest' in sys.argv:
         selftest()
         return
     print('==============================================')
-    print('  REVOKE ALL - SEMUA CHAIN EVM (v2.1)')
+    print('  REVOKE ALL - SEMUA CHAIN EVM (v2.2)')
     print('  1. Cabut delegasi EIP-7702')
     print('  2. Revoke semua allowance ERC-20 aktif')
     print('  3. Revoke approval NFT (setApprovalForAll)')
@@ -971,7 +1015,15 @@ def main():
             print('sponsor.txt ada tapi key-nya tidak valid - mode sponsor dimatikan.')
             sponsor_priv = sponsor_addr = None
 
-    # ---- Fase 1: scan semua chain (baca saja)
+    if AUTO_MODE:
+        if not detect_delegated_chains(address):
+            print('\nWallet TIDAK terdelegasi di chain preset mana pun.')
+            print('Mau tetap sapu allowance di semua chain? Jalanin: python3 revoke_all.py --all-chains')
+            print('Delegasinya di chain di luar preset? Pakai mode custom di chain.txt.')
+            return
+        print(f'\nMode AUTO: {len(RUN_PLAN)} chain terdelegasi akan diproses full.')
+
+    # ---- Fase 1: scan semua chain terpilih (baca saja)
     states = []
     for entry in RUN_PLAN:
         _apply_plan_entry(entry)

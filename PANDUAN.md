@@ -13,6 +13,12 @@ berurutan. Jalanin pakai `python3 revoke_all.py --all-chains`, atau tulis
 `CHAIN=all` di `chain.txt`, atau pilih menu "SEMUA chain preset sekaligus".
 Chain yang saldo pembayar gas-nya 0 diskip otomatis, sisanya tetap jalan.
 
+**Mode AUTO (bawaan, paling gampang):** tool mendeteksi sendiri di chain
+preset mana saja wallet kamu terdelegasi (cek cepat, bukan scan berat), lalu
+hanya chain-chain itu yang diproses full. `chain.txt` bawaan sudah
+`CHAIN=auto`, jadi tinggal jalanin saja. Bisa juga `python3 revoke_all.py
+--auto` atau pilih menu nomor 0.
+
 Tanpa library tambahan, cukup Python bawaan Termux. Kamu isi chain + private key
 di file terpisah sekali saja, jalanin, ketik `REVOKE`.
 

@@ -7,7 +7,8 @@
 
 # --- Preset (slug) ---
 # CHAIN=base           Base mainnet        (8453)
-CHAIN=base-sepolia
+CHAIN=auto
+# CHAIN=auto          AUTO: deteksi sendiri chain yang terdelegasi (bawaan)
 # CHAIN=base-sepolia  Base Sepolia        (84532)
 # CHAIN=ethereum      Ethereum mainnet    (1)
 # CHAIN=sepolia       Sepolia             (11155111)

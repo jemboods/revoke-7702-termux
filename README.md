@@ -3,7 +3,9 @@
 Cabut delegasi EIP-7702 + revoke semua allowance ERC-20 aktif + revoke
 approval NFT (setApprovalForAll) + revoke allowance internal Permit2, untuk
 satu wallet, di chain EVM mana pun. Mode `--all-chains`: scan semua preset
-dulu, satu konfirmasi REVOKE, eksekusi per chain. Tanpa pip install:
+dulu, satu konfirmasi REVOKE, eksekusi per chain. Mode AUTO (bawaan,
+`CHAIN=auto`): deteksi sendiri chain yang terdelegasi, hanya itu yang
+diproses. Tanpa pip install:
 keccak-256, ECDSA, RLP, dan signing transaksi tipe-4 ditulis sendiri di
 `revoke_all.py`.
 

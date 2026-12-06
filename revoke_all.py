@@ -17,7 +17,7 @@ Sekali jalan, satu konfirmasi: ketik REVOKE, semua dieksekusi berurutan.
 Chain dipilih dari MENU preset (Base, Base Sepolia, Ethereum, Sepolia,
 BSC, BSC Testnet, Optimism, Arbitrum, Polygon, Avalanche) atau custom.
 Biar tidak ditanya tiap jalan, isi chain.txt:
-  CHAIN=base-sepolia          (slug preset, daftar lengkap di PANDUAN.md)
+  CHAIN=base-sepolia          (slug preset, daftar lengkap di TUTORIAL.md)
 atau custom:
   CHAIN_ID=84532
   RPC_URL=https://sepolia.base.org
@@ -493,7 +493,7 @@ def select_chain():
         pick = input('Nomor chain: ').strip()
         n = int(pick)
     except (ValueError, EOFError):
-        print('Pilihan tidak valid. Isi chain.txt biar tidak ditanya lagi (lihat PANDUAN).')
+        print('Pilihan tidak valid. Isi chain.txt biar tidak ditanya lagi (lihat TUTORIAL.md).')
         return False
     if n == 0:
         AUTO_MODE = True

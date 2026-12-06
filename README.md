@@ -22,5 +22,5 @@ Arbitrum One, Polygon, Avalanche C-Chain. Chain lain via mode custom
 Mode sponsor: isi `sponsor.txt` dengan key wallet rescue, dia yang bayar
 gas cabut delegasi (allowance tetap dari wallet sendiri).
 
-Panduan lengkap berbahasa Indonesia: `PANDUAN.md`.
+Tutorial lengkap berbahasa Indonesia: `TUTORIAL.md`.
 Tes internal: `python revoke_all.py --selftest`.

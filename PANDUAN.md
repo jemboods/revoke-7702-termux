@@ -4,6 +4,14 @@ Satu tool simpel untuk **satu wallet** di **chain EVM mana pun**, sekali jalan:
 
 1. **Cabut delegasi EIP-7702** (kalau wallet terdelegasi)
 2. **Revoke semua allowance token ERC-20** yang masih aktif (di-set ke 0)
+3. **Revoke approval NFT** (setApprovalForAll) yang masih aktif
+4. **Revoke allowance internal Permit2** (kontrak Uniswap) yang masih aktif
+
+**Mode semua chain:** scan semua chain preset dulu (baca saja), tampilkan
+ringkasan per chain, satu kali ketik `REVOKE`, lalu eksekusi per chain
+berurutan. Jalanin pakai `python3 revoke_all.py --all-chains`, atau tulis
+`CHAIN=all` di `chain.txt`, atau pilih menu "SEMUA chain preset sekaligus".
+Chain yang saldo pembayar gas-nya 0 diskip otomatis, sisanya tetap jalan.
 
 Tanpa library tambahan, cukup Python bawaan Termux. Kamu isi chain + private key
 di file terpisah sekali saja, jalanin, ketik `REVOKE`.

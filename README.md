@@ -1,8 +1,11 @@
 # Revoke ALL — Semua Chain EVM (Termux, Python stdlib)
 
-Cabut delegasi EIP-7702 + revoke semua allowance ERC-20 aktif untuk satu
-wallet, di chain EVM mana pun. Tanpa pip install: keccak-256, ECDSA, RLP,
-dan signing transaksi tipe-4 ditulis sendiri di `revoke_all.py`.
+Cabut delegasi EIP-7702 + revoke semua allowance ERC-20 aktif + revoke
+approval NFT (setApprovalForAll) + revoke allowance internal Permit2, untuk
+satu wallet, di chain EVM mana pun. Mode `--all-chains`: scan semua preset
+dulu, satu konfirmasi REVOKE, eksekusi per chain. Tanpa pip install:
+keccak-256, ECDSA, RLP, dan signing transaksi tipe-4 ditulis sendiri di
+`revoke_all.py`.
 
 Preset: Base, Base Sepolia, Ethereum, Sepolia, BSC, BSC Testnet, Optimism,
 Arbitrum One, Polygon, Avalanche C-Chain. Chain lain via mode custom

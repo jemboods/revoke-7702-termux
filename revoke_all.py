@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """
-Revoke ALL - SEMUA CHAIN EVM - v2.0 (Python, TANPA library tambahan)
+Revoke ALL - SEMUA CHAIN EVM - v2.1 (Python, TANPA library tambahan)
 
 Satu tool simpel untuk SATU wallet di chain EVM mana pun:
   1. Cabut delegasi EIP-7702 (kalau wallet terdelegasi).
   2. Revoke SEMUA allowance token ERC-20 yang masih aktif (approve -> 0).
+  3. Revoke approval NFT setApprovalForAll yang masih aktif (-> false).
+  4. Revoke allowance internal Permit2 (Uniswap) yang masih aktif (-> 0).
+Mode SEMUA CHAIN: scan semua preset dulu (baca saja), tampilkan ringkasan,
+satu konfirmasi REVOKE, lalu eksekusi per chain berurutan. Chain yang
+saldo pembayar gas-nya 0 diskip otomatis, sisanya tetap jalan.
 Sekali jalan, satu konfirmasi: ketik REVOKE, semua dieksekusi berurutan.
 
 Chain dipilih dari MENU preset (Base, Base Sepolia, Ethereum, Sepolia,
@@ -348,6 +353,10 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 APPROVAL_TOPIC = '0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925'
 SCAN_BLOCKS = 100000
 
+PERMIT2_ADDR = '0x000000000022D473030F116dDEE9F6B43aC78BA3'
+APPROVAL_FOR_ALL_TOPIC = '0x' + keccak_256(b'ApprovalForAll(address,address,bool)').hex()
+PERMIT2_APPROVAL_TOPIC = '0x' + keccak_256(b'Approval(address,address,address,uint160,uint48)').hex()
+
 # ---------------------------------------------------------------- chain config
 # slug -> (nama tampil, chainId, [RPC], blockscout base URL atau None, simbol gas)
 PRESETS = {
@@ -408,26 +417,54 @@ def _read_chain_file():
     return cfg or None
 
 
+# Daftar rencana jalan: list of ('preset', slug) atau ('custom', (name, cid, rpc, blockscout)).
+# Mode 'all' = semua preset sekaligus (diisi select_chain).
+RUN_PLAN = []
+
+
+def _apply_plan_entry(entry):
+    kind, val = entry
+    if kind == 'preset':
+        return _apply_preset(val)
+    name, cid, rpc_url, blockscout = val
+    return _apply_custom(name, cid, rpc_url, blockscout)
+
+
 def select_chain():
-    """Urutan: --chain <slug> > chain.txt > menu interaktif."""
-    if '--chain' in sys.argv:
-        slug = sys.argv[sys.argv.index('--chain') + 1].strip().lower()
-        if slug in PRESETS:
-            return _apply_preset(slug)
-        print(f' slug chain tidak dikenal: {slug}. Pilihan: {", ".join(PRESET_ORDER)}')
+    """Urutan: --chain <slug|all> / --all-chains > chain.txt > menu interaktif."""
+    global RUN_PLAN
+    RUN_PLAN = []
+    slug_arg = None
+    if '--all-chains' in sys.argv:
+        slug_arg = 'all'
+    elif '--chain' in sys.argv:
+        slug_arg = sys.argv[sys.argv.index('--chain') + 1].strip().lower()
+    if slug_arg is not None:
+        if slug_arg == 'all':
+            RUN_PLAN = [('preset', s) for s in PRESET_ORDER]
+            return True
+        if slug_arg in PRESETS:
+            RUN_PLAN = [('preset', slug_arg)]
+            return True
+        print(f' slug chain tidak dikenal: {slug_arg}. Pilihan: {", ".join(PRESET_ORDER)}, all')
         return False
     cfg = _read_chain_file()
     if cfg:
         if cfg.get('CHAIN'):
             slug = cfg['CHAIN'].strip().lower()
+            if slug == 'all':
+                RUN_PLAN = [('preset', s) for s in PRESET_ORDER]
+                return True
             if slug in PRESETS:
-                return _apply_preset(slug)
-            print(f' chain.txt: CHAIN={slug} tidak dikenal. Pilihan: {", ".join(PRESET_ORDER)}')
+                RUN_PLAN = [('preset', slug)]
+                return True
+            print(f' chain.txt: CHAIN={slug} tidak dikenal. Pilihan: {", ".join(PRESET_ORDER)}, all')
             return False
         if cfg.get('RPC_URL') and cfg.get('CHAIN_ID'):
             try:
-                return _apply_custom(cfg.get('NAME', ''), int(cfg['CHAIN_ID']),
-                                     cfg['RPC_URL'], cfg.get('BLOCKSCOUT', ''))
+                RUN_PLAN = [('custom', (cfg.get('NAME', ''), int(cfg['CHAIN_ID']),
+                                        cfg['RPC_URL'], cfg.get('BLOCKSCOUT', '')))]
+                return True
             except ValueError:
                 print(' chain.txt: CHAIN_ID harus angka.')
                 return False
@@ -436,7 +473,8 @@ def select_chain():
     for i, slug in enumerate(PRESET_ORDER, 1):
         name, cid, _, _, _ = PRESETS[slug]
         print(f'  {i:2}. {name} (chainId {cid})')
-    print(f'  {len(PRESET_ORDER) + 1:2}. Custom (isi RPC + chainId manual)')
+    print(f'  {len(PRESET_ORDER) + 1:2}. SEMUA chain preset sekaligus (loop)')
+    print(f'  {len(PRESET_ORDER) + 2:2}. Custom (isi RPC + chainId manual)')
     try:
         pick = input('Nomor chain: ').strip()
         n = int(pick)
@@ -444,8 +482,12 @@ def select_chain():
         print('Pilihan tidak valid. Isi chain.txt biar tidak ditanya lagi (lihat PANDUAN).')
         return False
     if 1 <= n <= len(PRESET_ORDER):
-        return _apply_preset(PRESET_ORDER[n - 1])
+        RUN_PLAN = [('preset', PRESET_ORDER[n - 1])]
+        return True
     if n == len(PRESET_ORDER) + 1:
+        RUN_PLAN = [('preset', s) for s in PRESET_ORDER]
+        return True
+    if n == len(PRESET_ORDER) + 2:
         try:
             rpc_url = input('RPC_URL (https://...): ').strip()
             cid = int(input('CHAIN_ID (angka): ').strip())
@@ -456,9 +498,12 @@ def select_chain():
         if not rpc_url.startswith('http'):
             print('RPC_URL tidak valid.')
             return False
-        return _apply_custom(name, cid, rpc_url, '')
+        RUN_PLAN = [('custom', (name, cid, rpc_url, ''))]
+        return True
     print('Nomor di luar daftar.')
     return False
+
+
 
 
 def load_privkey():
@@ -542,31 +587,43 @@ def _quick_rpc(url):
     return Q(url)
 
 
-def _scan_one(rpc, address, chunk):
-    out = set()
+def _scan_one_multi(rpc, address, chunk):
+    """Satu RPC, satu lintasan blok: kumpulkan kandidat ERC-20, NFT, Permit2."""
+    erc20, nft, permit2 = set(), set(), set()
     head = int(rpc.call('eth_blockNumber', []), 16)
     start = max(0, head - SCAN_BLOCKS)
     owner_topic = '0x' + '0' * 24 + address[2:].lower()
     cur = start
     while cur <= head:
         end = min(cur + chunk - 1, head)
-        logs = rpc.call('eth_getLogs', [{'fromBlock': hx(cur), 'toBlock': hx(end),
-                                         'topics': [APPROVAL_TOPIC, owner_topic]}])
-        for lg in logs or []:
+        rng = {'fromBlock': hx(cur), 'toBlock': hx(end)}
+        logs = rpc.call('eth_getLogs', [dict(rng, topics=[APPROVAL_TOPIC, owner_topic])]) or []
+        for lg in logs:
             topics = lg.get('topics') or []
             if len(topics) >= 3:
-                spender = '0x' + topics[2][-40:]
-                out.add((lg['address'], spender))
+                erc20.add((lg['address'], '0x' + topics[2][-40:]))
+        logs = rpc.call('eth_getLogs', [dict(rng, topics=[APPROVAL_FOR_ALL_TOPIC, owner_topic])]) or []
+        for lg in logs:
+            topics = lg.get('topics') or []
+            if len(topics) >= 3:
+                nft.add((lg['address'], '0x' + topics[2][-40:]))
+        logs = rpc.call('eth_getLogs', [dict(rng, address=PERMIT2_ADDR,
+                                             topics=[PERMIT2_APPROVAL_TOPIC, owner_topic])]) or []
+        for lg in logs:
+            topics = lg.get('topics') or []
+            if len(topics) >= 4:
+                permit2.add(('0x' + topics[2][-40:], '0x' + topics[3][-40:]))
         cur = end + 1
-    return out
+    return erc20, nft, permit2
 
 
-def _scan_via(url, address):
-    """Coba scan lewat satu RPC dengan chunk menurun. Return (set, status)."""
+def _scan_via_multi(url, address):
+    """Coba scan lewat satu RPC dengan chunk menurun. Return ((e, n, p), status)."""
     rpc = _quick_rpc(url)
+    last = ''
     for chunk in (10000, 2000, 500):
         try:
-            return _scan_one(rpc, address, chunk), f'OK chunk {chunk}'
+            return _scan_one_multi(rpc, address, chunk), f'OK chunk {chunk}'
         except Exception as e:
             msg = str(e).lower()
             if 'specify an address' in msg or 'invalid params' in msg:
@@ -594,23 +651,43 @@ def _chainlist_fresh_urls():
     return []
 
 
-def logscan_candidates(rpc, address):
-    """Scan event Approval 100rb blok ke belakang, rotasi RPC preset + Chainlist."""
+def logscan_all(address):
+    """Scan log Approval + ApprovalForAll + Permit2, rotasi RPC preset + Chainlist.
+    Return (erc20_set, nft_set, permit2_set)."""
     tried = 0
     for url in SCAN_RPC_URLS:
         tried += 1
-        res, status = _scan_via(url, address)
+        res, status = _scan_via_multi(url, address)
         if res is not None:
-            print(f'  Scan log berhasil lewat {url} ({status}), {len(res)} kandidat mentah.')
+            print(f'  Scan log berhasil lewat {url} ({status}).')
             return res
     print(f'  {tried} RPC preset gagal scan - coba daftar segar dari chainlist.org...')
     for url in _chainlist_fresh_urls()[:15]:
-        res, status = _scan_via(url, address)
+        res, status = _scan_via_multi(url, address)
         if res is not None:
-            print(f'  Scan log berhasil lewat {url} ({status}), {len(res)} kandidat mentah.')
+            print(f'  Scan log berhasil lewat {url} ({status}).')
             return res
     print('  Semua RPC menolak scan log lebar - kandidat dari Blockscout saja.')
-    return set()
+    return set(), set(), set()
+
+
+def permit2_allowance(rpc, owner, token, spender):
+    """Baca Permit2.allowance(owner, token, spender) -> (amount, expiration)."""
+    data = selector('allowance(address,address,address)') + enc_addr(owner) + enc_addr(token) + enc_addr(spender)
+    res = rpc.call('eth_call', [{'to': PERMIT2_ADDR, 'data': data}, 'latest'])
+    if not res or res == '0x' or len(res) < 130:
+        return 0, 0
+    return int(res[2:66], 16), int(res[66:130], 16)
+
+
+def permit2_deployed(rpc):
+    try:
+        code = rpc.call('eth_getCode', [PERMIT2_ADDR, 'latest'])
+        return bool(code and code != '0x')
+    except Exception:
+        return False
+
+
 
 
 def wait_receipt(rpc, txh, tries=40):
@@ -634,20 +711,233 @@ def selftest():
     print('SELFTEST OK: keccak, alamat, authorization 7702, dan tx tipe-4 semua benar (terverifikasi ecrecover).')
 
 
+def scan_chain(rpc, rpc_url, address, sponsor_addr):
+    """Fase baca saja buat satu chain: delegasi + allowance + NFT + Permit2."""
+    st = {'rpc': rpc, 'rpc_url': rpc_url, 'delegate': None, 'active': [],
+          'nfts': [], 'permit2': [], 'bal': 0, 'sponsor_bal': 0,
+          'delegasi_bisa': False, 'allowance_bisa': False, 'gas_price': 10 ** 7}
+    print(f'\n########## {CHAIN_NAME} (chainId {CHAIN_ID}) via {rpc_url} ##########')
+    bal = int(rpc.call('eth_getBalance', [address, 'latest']), 16)
+    st['bal'] = bal
+    print(f'Saldo gas: {fmt_amount(bal, 18)} {NATIVE_SYMBOL}')
+    if bal == 0:
+        print(f'CATATAN: saldo 0 - yang bayar wallet sendiri di chain ini akan GAGAL.')
+
+    delegate = get_delegation(rpc, address)
+    st['delegate'] = delegate
+    if delegate:
+        print(f'[1] Delegasi 7702: TERDELEGASI ke {delegate} -> akan dicabut.')
+    else:
+        print('[1] Delegasi 7702: polos, tidak ada yang dicabut.')
+
+    print('[2] Mencari allowance ERC-20 aktif...')
+    cand_e, cand_n, cand_p = logscan_all(address)
+    cand = blockscout_candidates(address) | cand_e
+    for token, spender in sorted(cand):
+        try:
+            val = call_uint(rpc, token, selector('allowance(address,address)') + enc_addr(address) + enc_addr(spender))
+        except Exception:
+            continue
+        if val > 0:
+            sym = token_symbol(rpc, token)
+            dec = token_decimals(rpc, token)
+            st['active'].append((token, spender, val, sym, dec))
+            tag = ' (spender = Permit2)' if spender.lower() == PERMIT2_ADDR.lower() else ''
+            print(f'  - {sym} ({token})')
+            print(f'    spender {spender} - allowance: {fmt_amount(val, dec)}{tag}')
+    if not st['active']:
+        print('  Tidak ada allowance ERC-20 aktif yang ditemukan.')
+
+    print('[3] Mencari approval NFT (setApprovalForAll) aktif...')
+    for coll, oper in sorted(cand_n):
+        try:
+            ok = call_uint(rpc, coll, selector('isApprovedForAll(address,address)') + enc_addr(address) + enc_addr(oper))
+        except Exception:
+            continue
+        if ok:
+            st['nfts'].append((coll, oper))
+            print(f'  - koleksi {coll} - operator {oper} - MASIH APPROVED')
+    if not st['nfts']:
+        print('  Tidak ada approval NFT aktif yang ditemukan.')
+
+    print('[4] Mencari allowance Permit2 internal...')
+    now = int(time.time())
+    for token, spender in sorted(cand_p):
+        try:
+            amount, expiration = permit2_allowance(rpc, address, token, spender)
+        except Exception:
+            continue
+        if amount > 0 and expiration > now:
+            sym = token_symbol(rpc, token)
+            st['permit2'].append((token, spender, amount, sym))
+            print(f'  - {sym} ({token}) - spender {spender} - amount {amount}')
+    if not st['permit2']:
+        print('  Tidak ada allowance Permit2 internal yang aktif.')
+
+    if sponsor_addr:
+        sbal = int(rpc.call('eth_getBalance', [sponsor_addr, 'latest']), 16)
+        st['sponsor_bal'] = sbal
+        print(f'Saldo sponsor: {fmt_amount(sbal, 18)} {NATIVE_SYMBOL}' +
+              (' - SPONSOR KOSONG, cabut delegasi akan gagal.' if sbal == 0 else ''))
+
+    try:
+        st['gas_price'] = int(rpc.call('eth_gasPrice', []), 16)
+    except Exception:
+        pass
+    gas_price = st['gas_price']
+    est_gas = (100000 if delegate else 0) + 60000 * (len(st['active']) + len(st['nfts']) + len(st['permit2']))
+    est_fee = est_gas * gas_price
+    payer_bal = None
+    if delegate:
+        payer_bal = st['sponsor_bal'] if sponsor_addr else bal
+    print(f'--- Rencana {CHAIN_NAME}: delegasi {"DICABUT" if delegate else "-"}, '
+          f'{len(st["active"])} allowance, {len(st["nfts"])} NFT approval, '
+          f'{len(st["permit2"])} Permit2 ---')
+    print(f'Estimasi fee: ~{fmt_amount(est_fee, 18)} {NATIVE_SYMBOL} '
+          f'(gas {est_gas} x {gas_price / 10**9:.4f} gwei, perkiraan kasar)')
+    st['delegasi_bisa'] = bool(delegate) and (payer_bal or 0) > 0
+    st['allowance_bisa'] = (bool(st['active']) or bool(st['nfts']) or bool(st['permit2'])) and bal > 0
+    st['actionable'] = bool(delegate) or bool(st['active']) or bool(st['nfts']) or bool(st['permit2'])
+    if delegate and not st['delegasi_bisa']:
+        print('CATATAN: pembayar gas cabut delegasi saldo 0 di chain ini - delegasi akan DISKIP.')
+    if (st['active'] or st['nfts'] or st['permit2']) and not st['allowance_bisa']:
+        print('CATATAN: saldo wallet 0 di chain ini - allowance/NFT/Permit2 akan DISKIP.')
+    return st
+
+
+def execute_chain(st, priv, sponsor_priv, sponsor_addr, address):
+    """Eksekusi rencana satu chain. Return (ok, fail)."""
+    rpc = st['rpc']
+    gas_price = st['gas_price']
+    print(f'\n----- Eksekusi {CHAIN_NAME} -----')
+    nonce = int(rpc.call('eth_getTransactionCount', [address, 'latest']), 16)
+    ok = fail = 0
+
+    if st['delegate'] and not st['delegasi_bisa']:
+        print('  Delegasi: DISKIP (pembayar gas saldo 0).')
+    if st['delegate'] and st['delegasi_bisa']:
+        try:
+            blk = rpc.call('eth_getBlockByNumber', ['latest', False])
+            base_fee = int(blk['baseFeePerGas'], 16)
+            try:
+                prio = int(rpc.call('eth_maxPriorityFeePerGas', []), 16)
+            except Exception:
+                prio = gas_price
+            max_fee = base_fee * 2 + prio
+            if sponsor_priv:
+                auth, _ = sign_authorization(priv, CHAIN_ID, ZERO_ADDR, nonce)
+                s_nonce = int(rpc.call('eth_getTransactionCount', [sponsor_addr, 'latest']), 16)
+                raw, _ = sign_type4_tx(sponsor_priv, CHAIN_ID, s_nonce, prio, max_fee, 100000, address, [auth])
+            else:
+                auth, _ = sign_authorization(priv, CHAIN_ID, ZERO_ADDR, nonce + 1)
+                raw, _ = sign_type4_tx(priv, CHAIN_ID, nonce, prio, max_fee, 100000, address, [auth])
+            txh = rpc.call('eth_sendRawTransaction', [raw])
+            print(f'  Delegasi: tx {txh} (menunggu...)')
+            if wait_receipt(rpc, txh) == 1 and get_delegation(rpc, address) is None:
+                print('    OK - delegasi bersih, wallet polos lagi.')
+                ok += 1
+            else:
+                print('    GAGAL / belum bersih - cek manual.')
+                fail += 1
+            nonce += 1
+        except Exception as e:
+            print(f'  Delegasi GAGAL: {e}')
+            fail += 1
+
+    for token, spender, val, sym, dec in st['active']:
+        try:
+            data = bytes.fromhex((selector('approve(address,uint256)') + enc_addr(spender) + enc_uint(0))[2:])
+            raw = sign_legacy_tx(priv, CHAIN_ID, nonce, gas_price, 60000, token, data)
+            txh = rpc.call('eth_sendRawTransaction', [raw])
+            print(f'  {sym}: tx {txh} (menunggu...)')
+            status = wait_receipt(rpc, txh)
+            left = None
+            try:
+                left = call_uint(rpc, token, selector('allowance(address,address)') + enc_addr(address) + enc_addr(spender))
+            except Exception:
+                pass
+            if status == 1 and left == 0:
+                print('    OK - allowance sudah 0.')
+                ok += 1
+            else:
+                print(f'    Status receipt={status}, allowance tersisa={left} - cek manual.')
+                fail += 1
+            nonce += 1
+        except Exception as e:
+            print(f'  {sym} GAGAL: {e}')
+            fail += 1
+            nonce += 1
+
+    for coll, oper in st['nfts']:
+        try:
+            data = bytes.fromhex((selector('setApprovalForAll(address,bool)') + enc_addr(oper) + enc_uint(0))[2:])
+            raw = sign_legacy_tx(priv, CHAIN_ID, nonce, gas_price, 60000, coll, data)
+            txh = rpc.call('eth_sendRawTransaction', [raw])
+            print(f'  NFT {coll} operator {oper}: tx {txh} (menunggu...)')
+            status = wait_receipt(rpc, txh)
+            left = None
+            try:
+                left = call_uint(rpc, coll, selector('isApprovedForAll(address,address)') + enc_addr(address) + enc_addr(oper))
+            except Exception:
+                pass
+            if status == 1 and left == 0:
+                print('    OK - approval NFT sudah dicabut.')
+                ok += 1
+            else:
+                print(f'    Status receipt={status}, isApprovedForAll={left} - cek manual.')
+                fail += 1
+            nonce += 1
+        except Exception as e:
+            print(f'  NFT {coll} GAGAL: {e}')
+            fail += 1
+            nonce += 1
+
+    for token, spender, amount, sym in st['permit2']:
+        try:
+            data = bytes.fromhex((selector('approve(address,address,uint160,uint48)') +
+                                  enc_addr(token) + enc_addr(spender) + enc_uint(0) + enc_uint(0))[2:])
+            raw = sign_legacy_tx(priv, CHAIN_ID, nonce, gas_price, 60000, PERMIT2_ADDR, data)
+            txh = rpc.call('eth_sendRawTransaction', [raw])
+            print(f'  Permit2 {sym}: tx {txh} (menunggu...)')
+            status = wait_receipt(rpc, txh)
+            left = None
+            try:
+                left, _exp = permit2_allowance(rpc, address, token, spender)
+            except Exception:
+                pass
+            if status == 1 and left == 0:
+                print('    OK - allowance Permit2 sudah 0.')
+                ok += 1
+            else:
+                print(f'    Status receipt={status}, amount tersisa={left} - cek manual.')
+                fail += 1
+            nonce += 1
+        except Exception as e:
+            print(f'  Permit2 {sym} GAGAL: {e}')
+            fail += 1
+            nonce += 1
+
+    return ok, fail
+
+
 def main():
     if '--selftest' in sys.argv:
         selftest()
         return
     print('==============================================')
-    print('  REVOKE ALL - SEMUA CHAIN EVM')
+    print('  REVOKE ALL - SEMUA CHAIN EVM (v2.1)')
     print('  1. Cabut delegasi EIP-7702')
     print('  2. Revoke semua allowance ERC-20 aktif')
+    print('  3. Revoke approval NFT (setApprovalForAll)')
+    print('  4. Revoke allowance Permit2')
     print('  Sekali jalan. Private key dari privatekey.txt')
     print('==============================================\n')
 
     if not select_chain():
         return
-    print(f'Chain: {CHAIN_NAME} (chainId {CHAIN_ID})\n')
+    multi = len(RUN_PLAN) > 1
+    if multi:
+        print(f'Mode SEMUA CHAIN: {len(RUN_PLAN)} chain preset akan discan.\n')
 
     raw_key = load_privkey()
     if not raw_key:
@@ -660,6 +950,7 @@ def main():
     except Exception:
         print('Private key di privatekey.txt tidak valid.')
         return
+    print(f'Wallet: {address}')
 
     sponsor_priv = sponsor_addr = None
     if os.path.exists(os.path.join(BASE_DIR, 'sponsor.txt')) and not load_sponsor():
@@ -680,87 +971,44 @@ def main():
             print('sponsor.txt ada tapi key-nya tidak valid - mode sponsor dimatikan.')
             sponsor_priv = sponsor_addr = None
 
-    print(f'Mencari RPC {CHAIN_NAME} yang hidup...')
-    rpc, rpc_url = find_rpc()
-    if rpc is None:
-        print(f'Semua RPC {CHAIN_NAME} gagal. Cek koneksi internet, jalankan lagi.')
-        return
-    print(f'Terhubung: {CHAIN_NAME} ({CHAIN_ID}) via {rpc_url}')
-    print(f'Wallet: {address}')
-    bal = int(rpc.call('eth_getBalance', [address, 'latest']), 16)
-    print(f'Saldo gas ({NATIVE_SYMBOL} di {CHAIN_NAME}): {fmt_amount(bal, 18)}')
-    if bal == 0:
-        print(f'CATATAN: saldo gas 0 - revoke akan GAGAL sampai wallet diisi {NATIVE_SYMBOL} sedikit.')
-
-    # ---- 1. Delegasi
-    delegate = get_delegation(rpc, address)
-    if delegate:
-        print(f'\n[1] Delegasi 7702: TERDELEGASI ke {delegate} -> akan dicabut.')
-    else:
-        print('\n[1] Delegasi 7702: polos, tidak ada yang dicabut.')
-
-    # ---- 2. Allowance
-    print('\n[2] Mencari allowance ERC-20 aktif...')
-    cand = blockscout_candidates(address) | logscan_candidates(rpc, address)
-    active = []
-    for token, spender in sorted(cand):
-        try:
-            val = call_uint(rpc, token, selector('allowance(address,address)') + enc_addr(address) + enc_addr(spender))
-        except Exception:
+    # ---- Fase 1: scan semua chain (baca saja)
+    states = []
+    for entry in RUN_PLAN:
+        _apply_plan_entry(entry)
+        print(f'\nMencari RPC {CHAIN_NAME} yang hidup...')
+        rpc, rpc_url = find_rpc()
+        if rpc is None:
+            print(f'Semua RPC {CHAIN_NAME} gagal - chain ini DISKIP.')
             continue
-        if val > 0:
-            sym = token_symbol(rpc, token)
-            dec = token_decimals(rpc, token)
-            active.append((token, spender, val, sym, dec))
-            print(f'  - {sym} ({token})')
-            print(f'    spender {spender} - allowance: {fmt_amount(val, dec)}')
-    if not active:
-        print('  Tidak ada allowance aktif yang ditemukan.')
+        try:
+            st = scan_chain(rpc, rpc_url, address, sponsor_addr)
+        except Exception as e:
+            print(f'Scan {CHAIN_NAME} gagal di tengah jalan ({e}) - chain ini DISKIP, lanjut chain berikutnya.')
+            continue
+        st['entry'] = entry
+        st['chain_name'] = CHAIN_NAME
+        states.append(st)
 
-    if not delegate and not active:
-        print('\nWallet sudah bersih: tidak ada delegasi, tidak ada allowance aktif. Selesai.')
+    if not states:
+        print('\nTidak ada chain yang berhasil discan. Cek koneksi internet, jalankan lagi.')
         return
 
-    if sponsor_addr:
-        sbal = int(rpc.call('eth_getBalance', [sponsor_addr, 'latest']), 16)
-        print(f'Saldo sponsor: {fmt_amount(sbal, 18)} {NATIVE_SYMBOL}' + (' - SPONSOR KOSONG, cabut delegasi akan gagal.' if sbal == 0 else ''))
-
-    # ---- Estimasi fee
-    try:
-        gas_price = int(rpc.call('eth_gasPrice', []), 16)
-    except Exception:
-        gas_price = 10 ** 7
-    est_gas = (100000 if delegate else 0) + 60000 * len(active)
-    est_fee = est_gas * gas_price
-    payer_bal = None
-    if delegate:
-        payer = sponsor_addr if sponsor_addr else address
-        payer_bal = int(rpc.call('eth_getBalance', [payer, 'latest']), 16)
-    print('\n--- RENCANA REVOKE ALL ---')
-    if delegate:
-        who = f'gas dibayar SPONSOR {sponsor_addr}' if sponsor_addr else 'gas dibayar WALLET SENDIRI'
-        print(f'Delegasi 7702 : DICABUT ({who})')
-    else:
-        print('Delegasi 7702 : -')
-    print(f'Allowance     : {len(active)} akan direvoke ke 0 (gas selalu dari wallet sendiri)')
-    print(f'Estimasi fee  : ~{fmt_amount(est_fee, 18)} {NATIVE_SYMBOL} (gas {est_gas} x {gas_price / 10**9:.4f} gwei, perkiraan kasar)')
-    delegasi_bisa = bool(delegate) and (payer_bal or 0) > 0
-    allowance_bisa = bool(active) and bal > 0
-    if delegate and not delegasi_bisa:
-        if sponsor_addr:
-            print('\nBERHENTI: saldo SPONSOR 0 - cabut delegasi pasti gagal (insufficient funds).')
-            print(f'Isi {NATIVE_SYMBOL} ke wallet sponsor dulu, lalu jalankan lagi.')
+    print('\n================ RINGKASAN ================')
+    any_action = False
+    for st in states:
+        if st['actionable']:
+            any_action = True
+            print(f'{st["chain_name"]}: delegasi {"ADA" if st["delegate"] else "-"}, '
+                  f'{len(st["active"])} allowance, {len(st["nfts"])} NFT, {len(st["permit2"])} Permit2')
         else:
-            print('\nBERHENTI: saldo wallet 0 dan mode sponsor TIDAK aktif - cabut delegasi pasti gagal (insufficient funds).')
-            print('Pilih salah satu:')
-            print(f'  a) Isi sponsor.txt dengan private key wallet rescue yang ada {NATIVE_SYMBOL}-nya, atau')
-            print(f'  b) Isi sedikit {NATIVE_SYMBOL} ({CHAIN_NAME}) ke wallet ini.')
-            print('Lalu jalankan lagi.')
-        if not allowance_bisa:
-            return
-        print('Delegasi diskip dulu - lanjut revoke allowance saja.')
-    if active and not allowance_bisa:
-        print('\nCATATAN: saldo wallet 0 - bagian allowance akan gagal, hanya delegasi yang dikerjakan.')
+            print(f'{st["chain_name"]}: bersih')
+    if not any_action:
+        print('\nWallet sudah bersih di semua chain yang discan. Selesai.')
+        return
+
+    print('\nEksekusi per chain: delegasi (gas sponsor/wallet sendiri), lalu allowance,')
+    print('NFT approval, dan Permit2 (gas selalu dari wallet sendiri). Item di chain')
+    print('yang saldo pembayarnya 0 akan DISKIP otomatis, sisanya tetap jalan.')
     try:
         go = input('Ketik REVOKE (huruf besar) untuk eksekusi semua: ').strip()
     except EOFError:
@@ -769,70 +1017,21 @@ def main():
         print('Tidak dikirim. Keluar aman.')
         return
 
-    nonce = int(rpc.call('eth_getTransactionCount', [address, 'latest']), 16)
-    ok = fail = 0
-
-    # Eksekusi 1: cabut delegasi (tx tipe-4; self-sponsored atau dibayar sponsor)
-    if delegate and not delegasi_bisa:
-        print('  Delegasi: DISKIP (pembayar gas saldo 0).')
-    if delegate and delegasi_bisa:
+    # ---- Fase 2: eksekusi per chain
+    tot_ok = tot_fail = 0
+    for st in states:
+        if not st['actionable']:
+            continue
+        _apply_plan_entry(st['entry'])
         try:
-            blk = rpc.call('eth_getBlockByNumber', ['latest', False])
-            base_fee = int(blk['baseFeePerGas'], 16)
-            try:
-                prio = int(rpc.call('eth_maxPriorityFeePerGas', []), 16)
-            except Exception:
-                prio = gas_price
-            max_fee = base_fee * 2 + prio
-            if sponsor_priv:
-                # Sponsor: authorization ditandatangani pemilik dengan nonce akunnya
-                # SAAT INI; tx dikirim + dibayar sponsor dengan nonce sponsor sendiri.
-                auth, _ = sign_authorization(priv, CHAIN_ID, ZERO_ADDR, nonce)
-                s_nonce = int(rpc.call('eth_getTransactionCount', [sponsor_addr, 'latest']), 16)
-                raw, _ = sign_type4_tx(sponsor_priv, CHAIN_ID, s_nonce, prio, max_fee, 100000, address, [auth])
-            else:
-                # Self-sponsored: authority == sender, nonce authorization = nonce tx + 1
-                auth, _ = sign_authorization(priv, CHAIN_ID, ZERO_ADDR, nonce + 1)
-                raw, _ = sign_type4_tx(priv, CHAIN_ID, nonce, prio, max_fee, 100000, address, [auth])
-            txh = rpc.call('eth_sendRawTransaction', [raw])
-            print(f'  Delegasi: tx {txh} (menunggu...)')
-            if wait_receipt(rpc, txh) == 1 and get_delegation(rpc, address) is None:
-                print('    OK - delegasi bersih, wallet polos lagi.')
-                ok += 1
-            else:
-                print('    GAGAL / belum bersih - cek manual.')
-                fail += 1
-            nonce += 1
+            ok, fail = execute_chain(st, priv, sponsor_priv, sponsor_addr, address)
         except Exception as e:
-            print(f'  Delegasi GAGAL: {e}')
-            fail += 1
+            print(f'Eksekusi {st["chain_name"]} berhenti di tengah ({e}) - lanjut chain berikutnya.')
+            ok, fail = 0, 1
+        tot_ok += ok
+        tot_fail += fail
 
-    # Eksekusi 2: revoke semua allowance (approve spender -> 0)
-    for token, spender, val, sym, dec in active:
-        try:
-            data = bytes.fromhex((selector('approve(address,uint256)') + enc_addr(spender) + enc_uint(0))[2:])
-            raw = sign_legacy_tx(priv, CHAIN_ID, nonce, gas_price, 60000, token, data)
-            txh = rpc.call('eth_sendRawTransaction', [raw])
-            print(f'  {sym}: tx {txh} (menunggu...)')
-            st = wait_receipt(rpc, txh)
-            left = None
-            try:
-                left = call_uint(rpc, token, selector('allowance(address,address)') + enc_addr(address) + enc_addr(spender))
-            except Exception:
-                pass
-            if st == 1 and left == 0:
-                print('    OK - allowance sudah 0.')
-                ok += 1
-            else:
-                print(f'    Status receipt={st}, allowance tersisa={left} - cek manual.')
-                fail += 1
-            nonce += 1
-        except Exception as e:
-            print(f'  {sym} GAGAL: {e}')
-            fail += 1
-            nonce += 1
-
-    print(f'\nSelesai. Berhasil: {ok}, gagal: {fail}.')
+    print(f'\nSelesai semua chain. Berhasil: {tot_ok}, gagal: {tot_fail}.')
     print('Verifikasi ulang: jalankan tool ini lagi - harusnya tampil bersih semua.')
 
 

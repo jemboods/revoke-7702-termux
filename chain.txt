@@ -17,6 +17,7 @@ CHAIN=base-sepolia
 # CHAIN=arbitrum      Arbitrum One        (42161)
 # CHAIN=polygon       Polygon             (137)
 # CHAIN=avalanche     Avalanche C-Chain   (43114)
+# CHAIN=all           SEMUA preset sekaligus (scan semua, eksekusi per chain)
 
 # --- Custom (chain apa pun di luar preset) ---
 # Hapus CHAIN= di atas, lalu isi tiga baris ini:

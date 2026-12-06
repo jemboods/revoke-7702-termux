@@ -1,0 +1,6 @@
+# OPSIONAL - mode sponsor (rescue).
+# Isi private key wallet LAIN yang ada saldo koin gas-nya.
+# Sponsor yang bayar gas CABUT DELEGASI saja (wallet utama cukup
+# tanda tangan, saldo 0 pun bisa). Revoke allowance tetap dibayar
+# wallet utama sendiri.
+# Kosongkan (semua baris #) kalau tidak pakai sponsor.

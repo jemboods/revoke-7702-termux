@@ -1,8 +1,5 @@
-# privatekey.txt — HAPUS baris komentar ini, isi private key kamu.
-# SATU private key per baris. Banyak baris = banyak wallet (bulk).
-# Boleh pakai awalan 0x, boleh tidak.
-#
-# PERINGATAN: file ini = kunci wallet kamu.
-# Jangan kirim file ini ke siapa pun, jangan upload, jangan screenshot.
-# Isi HANYA di HP kamu sendiri lewat Termux (nano privatekey.txt).
-# Habis selesai revoke, boleh hapus isinya lagi biar aman.
+# Isi private key wallet yang mau dibersihkan di baris bawah
+# (satu baris, boleh dengan atau tanpa awalan 0x).
+# Baris diawali # diabaikan. JANGAN share file ini ke siapa pun.
+# Contoh format:
+# 0xabc123... (64 karakter hex)

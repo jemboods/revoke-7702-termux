@@ -1,14 +1,26 @@
-# chain.txt — chain yang mau dipakai. Default ini Base, sama kayak
-# tool lama revoke-7702-base. Ganti chain = edit file ini saja.
-#
-# RPC_URL  : alamat RPC chain-nya (ambil dari chainlist.org)
-# CHAIN_ID : angka chain ID (tool berhenti kalau RPC beda chain)
+# ============================================================
+# PILIH CHAIN - edit file ini SEKALI, tool tidak nanya lagi.
+# Hapus tanda # di depan SATU baris CHAIN= di bawah ini,
+# ATAU pakai mode custom di bagian bawah.
+# Kalau file ini dikosongkan, tool menampilkan MENU pilihan.
+# ============================================================
 
-RPC_URL=https://base-rpc.publicnode.com
-CHAIN_ID=8453
+# --- Preset (slug) ---
+# CHAIN=base           Base mainnet        (8453)
+CHAIN=base-sepolia
+# CHAIN=base-sepolia  Base Sepolia        (84532)
+# CHAIN=ethereum      Ethereum mainnet    (1)
+# CHAIN=sepolia       Sepolia             (11155111)
+# CHAIN=bsc           BSC mainnet         (56)
+# CHAIN=bsc-testnet   BSC Testnet         (97)
+# CHAIN=optimism      Optimism            (10)
+# CHAIN=arbitrum      Arbitrum One        (42161)
+# CHAIN=polygon       Polygon             (137)
+# CHAIN=avalanche     Avalanche C-Chain   (43114)
 
-# Contoh chain 7702 lain:
-# Ethereum: RPC_URL=https://ethereum-rpc.publicnode.com, CHAIN_ID=1
-# Optimism: RPC_URL=https://optimism-rpc.publicnode.com, CHAIN_ID=10
-# BSC:      RPC_URL=https://bsc-rpc.publicnode.com, CHAIN_ID=56
-# Catatan: chain-nya harus sudah support EIP-7702 (Pectra).
+# --- Custom (chain apa pun di luar preset) ---
+# Hapus CHAIN= di atas, lalu isi tiga baris ini:
+# CHAIN_ID=84532
+# RPC_URL=https://sepolia.base.org
+# NAME=Base Sepolia
+# BLOCKSCOUT=https://base-sepolia.blockscout.com

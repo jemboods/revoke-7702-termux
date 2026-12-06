@@ -1,13 +1,11 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Install Revoke EIP-7702 di Termux — jalankan sekali saja: bash install.sh
-# Tool ini Python murni tanpa library tambahan, jadi cukup install Python.
+# Install Revoke ALL (semua chain) - jalanin SEKALI saja: bash install.sh
 set -e
-echo "== Update Termux =="
+echo "== Install python (kalau belum ada) =="
 pkg update -y
-echo "== Install Python =="
 pkg install -y python
-echo "== Tes tool =="
-cd "$(dirname "$0")"
-python revoke_7702.py --selftest
-echo ""
-echo "SELESAI. Isi chain.txt + privatekey.txt, lalu jalanin:  bash run.sh"
+echo
+echo "== Tes internal tool =="
+python revoke_all.py --selftest
+echo
+echo "Install selesai. Isi chain.txt + privatekey.txt, lalu jalanin: bash run.sh"
